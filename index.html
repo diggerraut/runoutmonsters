@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Monster Runner: Ultimate Admin</title>
+    <style>
+        :root { --bg: #0a0a0c; --accent: #ff4757; --blue: #00d2ff; --glass: rgba(255, 255, 255, 0.07); }
+        body { margin: 0; background: var(--bg); color: white; font-family: 'Segoe UI', sans-serif; overflow: hidden; display: flex; }
+        
+        #sidebar { width: 300px; padding: 25px; background: rgba(15, 15, 20, 0.98); border-right: 1px solid #333; z-index: 10; }
+        .card { background: var(--glass); padding: 15px; border-radius: 12px; margin-bottom: 15px; border: 1px solid #333; }
+        .money-text { font-size: 24px; font-weight: bold; color: #f1c40f; }
+
+        /* Админ-панель */
+        #admin-panel { 
+            display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            background: #15151a; border: 2px solid var(--accent); padding: 25px; 
+            border-radius: 20px; z-index: 100; width: 500px; box-shadow: 0 0 40px rgba(0,0,0,0.8);
+        }
+        .admin-tab { display: none; margin-top: 15px; }
+        .admin-tab.active { display: block; }
+        .tab-btn { padding: 8px 15px; background: #333; border: none; color: white; cursor: pointer; border-radius: 5px; margin-right: 5px; }
+        .tab-btn.active { background: var(--accent); }
+        
+        input { width: 100%; padding: 10px; margin: 8px 0; background: #000; border: 1px solid #444; color: white; border-radius: 6px; box-sizing: border-box; }
+        .btn-action { width: 100%; padding: 12px; margin: 5px 0; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; color: white; transition: 0.2s; }
+
+        /* Ивент Тоаст */
+        #event-toast { 
+            position: fixed; top: -120px; left: 50%; transform: translateX(-50%);
+            background: rgba(0, 0, 0, 0.95); border-bottom: 3px solid var(--accent);
+            padding: 20px 50px; border-radius: 0 0 25px 25px; transition: 0.6s cubic-bezier(0.23, 1, 0.32, 1);
+            z-index: 200; text-align: center; border-left: 1px solid #333; border-right: 1px solid #333;
+        }
+        #event-toast.show { top: 0; }
+        .spyder-nick { color: var(--accent); font-weight: 900; font-size: 22px; }
+
+        /* Летающие деньги */
+        .drop-money { position: absolute; font-size: 30px; animation: fall 4s linear forwards; cursor: pointer; z-index: 5; }
+        @keyframes fall { to { transform: translateY(100vh) rotate(360deg); } }
+    </style>
+</head>
+<body>
+
+<div id="sidebar">
+    <h2 style="color: var(--blue); letter-spacing: 2px;">MONSTER RUN</h2>
+    <div class="card">
+        <div style="font-size: 12px; color: #888;">ВАШ БАЛАНС</div>
+        <div id="money" class="money-text">0 руб</div>
+    </div>
+    <div class="card" id="active-event-box" style="display:none; border-color: var(--accent);">
+        <div style="color: var(--accent); font-weight: bold;">АКТИВНЫЙ ИВЕНТ:</div>
+        <div id="timer-display" style="font-size: 20px;">00:00</div>
+    </div>
+    <div class="card">
+        <strong>УЛУЧШЕНИЯ</strong>
+        <button class="btn-action" style="background: #27ae60;" onclick="upgradeSpeed(50, 0.5)">Беговая дорожка (50$)</button>
+        <button class="btn-action" style="background: #2980b9;" onclick="upgradeSpeed(100, 1.2)">Тяжелая штанга (100$)</button>
+    </div>
+    <p style="font-size: 12px; color: #555;">F2 - Админ Панель</p>
+</div>
+
+<div id="admin-panel">
+    <h3 style="margin-top:0; color: var(--accent);">SpyderArustr Control Panel</h3>
+    <div style="margin-bottom: 15px;">
+        <button class="tab-btn active" onclick="openTab('tab-msg')">Сообщения</button>
+        <button class="tab-btn" onclick="openTab('tab-events')">События</button>
+        <button class="tab-btn" onclick="openTab('tab-actions')">Запуск Ивентов</button>
+    </div>
+
+    <div id="tab-msg" class="admin-tab active">
+        <input type="text" id="msg-input" placeholder="Текст сообщения...">
+        <button class="btn-action" style="background: var(--accent);" onclick="sendMsg()">Отправить от SpyderArustr</button>
+    </div>
+
+    <div id="tab-events" class="admin-tab">
+        <input type="text" id="ev-name" placeholder="Название события (Напр: ТУРНИР)">
+        <input type="text" id="ev-desc" placeholder="Описание (Напр: Все на старт!)">
+        <input type="number" id="ev-time" placeholder="Время в секундах (Напр: 60)">
+        <button class="btn-action" style="background: #8e44ad;" onclick="createCustomEvent()">Запустить Таймер + Ивент</button>
+    </div>
+
+    <div id="tab-actions" class="admin-tab">
+        <button class="btn-action" style="background: #d35400;" onclick="startPowerEvent('rocks')">🪨 Камни на монстрах (Замедление)</button>
+        <button class="btn-action" style="background: #27ae60;" onclick="startPowerEvent('money')">💰 Денежный дождь</button>
+        <button class="btn-action" style="background: #f1c40f; color: black;" onclick="startPowerEvent('x2')">🔥 Награда x2</button>
+    </div>
+    
+    <button class="btn-action" style="background: #444; margin-top:15px;" onclick="toggleAdmin()">ЗАКРЫТЬ</button>
+</div>
+
+<div id="event-toast">
+    <span class="spyder-nick">SpyderArustr</span>: 
+    <span id="toast-content" style="color: white; font-weight: normal;"></span>
+</div>
+
+<canvas id="gameCanvas"></canvas>
+
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+canvas.width = window.innerWidth - 300;
+canvas.height = window.innerHeight;
+
+let player = { x: 100, y: 100, speed: 4, money: 0, isRacing: false, anim: 0 };
+let currentMap = "forest";
+let rewardMult = 1;
+const keys = {};
+
+let monsters = [
+    { id: 0, name: "Слизень", startX: 250, startY: 150, x: 250, y: 150, baseSpeed: 2.5, speed: 2.5, color: '#2ecc71', reward: 1000, racing: false },
+    { id: 1, name: "Оборотень", startX: 500, startY: 150, x: 500, y: 150, baseSpeed: 4.8, speed: 4.8, color: '#e67e22', reward: 5000, racing: false },
+    { id: 2, name: "Тень", startX: 750, startY: 150, x: 750, y: 150, baseSpeed: 6.5, speed: 6.5, color: '#9b59b6', reward: 15000, racing: false }
+];
+
+const finishLineY = canvas.height - 100;
+
+window.addEventListener('keydown', e => {
+    keys[e.code] = true;
+    if (e.code === 'F2') toggleAdmin();
+});
+window.addEventListener('keyup', e => keys[e.code] = false);
+
+// --- Админ Логика ---
+function toggleAdmin() {
+    const p = document.getElementById('admin-panel');
+    p.style.display = (p.style.display === 'block') ? 'none' : 'block';
+}
+
+function openTab(id) {
+    document.querySelectorAll('.admin-tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+    event.target.classList.add('active');
+}
+
+function sendMsg() {
+    showToast("", document.getElementById('msg-input').value);
+}
+
+function createCustomEvent() {
+    const name = document.getElementById('ev-name').value;
+    const desc = document.getElementById('ev-desc').value;
+    const time = parseInt(document.getElementById('ev-time').value);
+    showToast(`<b>${name}</b>`, desc);
+    startTimer(time);
+}
+
+function startPowerEvent(type) {
+    if(type === 'rocks') {
+        showToast("МАГИЯ КАМНЕЙ", "Монстры сильно замедлены!");
+        monsters.forEach(m => m.speed = 1.2);
+        setTimeout(() => monsters.forEach(m => m.speed = m.baseSpeed), 10000);
+    } else if(type === 'money') {
+        showToast("ДЕНЕЖНЫЙ ДОЖДЬ", "Собирай купюры на экране!");
+        for(let i=0; i<20; i++) spawnMoney();
+    } else if(type === 'x2') {
+        showToast("БОНУС x2", "Награды за гонки удвоены!");
+        rewardMult = 2;
+        setTimeout(() => rewardMult = 1, 15000);
+    }
+}
+
+function showToast(title, body) {
+    const toast = document.getElementById('event-toast');
+    document.getElementById('toast-content').innerHTML = ` ${title} ${body}`;
+    toast.classList.add('show');
+    setTimeout(() => toast.classList.remove('show'), 5000);
+}
+
+function startTimer(sec) {
+    const box = document.getElementById('active-event-box');
+    const display = document.getElementById('timer-display');
+    box.style.display = 'block';
+    let timeLeft = sec;
+    let inter = setInterval(() => {
+        timeLeft--;
+        let m = Math.floor(timeLeft / 60);
+        let s = timeLeft % 60;
+        display.innerText = `${m}:${s < 10 ? '0'+s : s}`;
+        if(timeLeft <= 0) {
+            clearInterval(inter);
+            box.style.display = 'none';
+        }
+    }, 1000);
+}
+
+function spawnMoney() {
+    const div = document.createElement('div');
+    div.className = 'drop-money';
+    div.innerText = '💵';
+    div.style.left = Math.random() * 80 + 10 + '%';
+    div.style.top = '-50px';
+    div.onclick = () => { player.money += 500; updateUI(); div.remove(); };
+    document.body.appendChild(div);
+    setTimeout(() => div.remove(), 4000);
+}
+
+function upgradeSpeed(cost, val) {
+    if(player.money >= cost) { player.money -= cost; player.speed += val; updateUI(); }
+}
+
+function updateUI() {
+    document.getElementById('money').innerText = player.money.toLocaleString() + " руб";
+    if (player.money >= 50000 && currentMap === "forest") {
+        currentMap = "lava"; canvas.style.background = "#2d0a0a";
+    }
+}
+
+function update() {
+    // В гонке скорость игрока = player.speed, на базе = 7 (быстро бегаем)
+    let moveSpeed = player.isRacing ? player.speed : 7;
+    
+    if (keys['ArrowUp']) player.y -= moveSpeed;
+    if (keys['ArrowDown']) player.y += moveSpeed;
+    if (keys['ArrowLeft']) player.x -= moveSpeed;
+    if (keys['ArrowRight']) player.x += moveSpeed;
+
+    player.x = Math.max(0, Math.min(canvas.width, player.x));
+    player.y = Math.max(0, Math.min(canvas.height, player.y));
+    player.anim += 0.1;
+
+    monsters.forEach(m => {
+        if (!player.isRacing) {
+            let dx = player.x - m.startX, dy = player.y - m.startY;
+            if (Math.sqrt(dx*dx + dy*dy) < 40) {
+                player.isRacing = true;
+                m.racing = true;
+                player.x = m.startX; player.y = m.startY + 50; // Ставим ПЕРЕД монстром
+                m.y = m.startY;
+                for(let k in keys) keys[k] = false; // Фикс автобега
+            }
+        } else if (m.racing) {
+            m.y += m.speed;
+            let dist = Math.sqrt((player.x - m.x)**2 + (player.y - m.y)**2);
+            if (dist < 20) endRace(m, "ТЕБЯ СЪЕЛИ!", false);
+            if (player.y >= finishLineY) endRace(m, "ТЫ УБЕЖАЛ!", true);
+        }
+    });
+}
+
+function endRace(m, txt, win) {
+    if(win) player.money += m.reward * rewardMult;
+    alert(txt + (win ? " + " + (m.reward * rewardMult) + " руб" : ""));
+    player.isRacing = false;
+    m.racing = false;
+    m.y = m.startY;
+    player.x = 100; player.y = 100;
+    for(let k in keys) keys[k] = false;
+    updateUI();
+}
+
+function draw() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    // Финишная линия
+    ctx.strokeStyle = "rgba(255,255,255,0.1)";
+    ctx.setLineDash([10, 10]);
+    ctx.strokeRect(0, finishLineY, canvas.width, 2);
+    ctx.setLineDash([]);
+
+    // Базы (декор)
+    ctx.fillStyle = "rgba(255,255,255,0.03)";
+    ctx.fillRect(0,0,180,180);
+    ctx.fillRect(canvas.width-180, 0, 180, 180);
+
+    monsters.forEach(m => {
+        // Дорожка
+        ctx.fillStyle = "rgba(255,255,255,0.02)";
+        ctx.fillRect(m.startX - 40, 0, 80, canvas.height);
+
+        // Монстр
+        ctx.fillStyle = m.color;
+        ctx.shadowBlur = 15; ctx.shadowColor = m.color;
+        ctx.beginPath(); 
+        ctx.arc(m.x, m.y, 18 + Math.sin(player.anim)*2, 0, Math.PI*2); 
+        ctx.fill();
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = "white";
+        ctx.textAlign = "center";
+        if(!player.isRacing) ctx.fillText(m.name, m.startX, m.startY - 25);
+    });
+
+    // ИГРОК (Себя видишь четко)
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = varColor('--blue');
+    ctx.shadowBlur = 15; ctx.shadowColor = varColor('--blue');
+    ctx.beginPath(); 
+    ctx.arc(player.x, player.y, 15, 0, Math.PI*2); 
+    ctx.stroke();
+    
+    ctx.fillStyle = "white";
+    ctx.beginPath();
+    ctx.arc(player.x, player.y, 8, 0, Math.PI*2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+
+    requestAnimationFrame(draw);
+    update();
+}
+
+function varColor(name) { return getComputedStyle(document.documentElement).getPropertyValue(name); }
+
+updateUI();
+draw();
+</script>
+</body>
+</html>
